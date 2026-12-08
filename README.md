@@ -128,7 +128,7 @@ The overseer applies this to each unit and again to the combined change, since s
 
 ### Skills
 
-The agents share ten skills beyond the platform guidance.
+The agents share eleven skills beyond the platform guidance.
 
 **Version control** (`version-control`) is preloaded into every agent. Before any git command that changes state, the agents work out the project's policy, then stay inside it:
 
@@ -173,11 +173,33 @@ Everything else gets the normal inspection heuristic. Every repair diff is re-re
 
 **Web design** (`web-design`) loads for any project that builds web pages or sites, whatever the framework. It covers SEO (titles, meta descriptions, canonical URLs, robots and sitemaps, structured data), favicons and app icons, tab titles (no em-dashes), social cards, theming meta, and accessibility and motion rules. The `nextjs` skill implements these in Next.
 
+**Ticket writing** (`ticket-writing`) drafts and refines ticket descriptions for any tracker, or as Markdown you can copy. See [Ticket writing settings](#ticket-writing-settings) for the three contents modes.
+
 **Linear** (`linear`) needs the Linear MCP connected. It loads when the project's `CLAUDE.md` has a `## Linear` block or you ask the overseer to work or refine tickets in Linear. The block names the project and a status mode: `comment-only` (the default), `to-review`, or `to-done`. Each session is pinned to that one project, so agents never list or work tickets from another project, even one in the same team. Unassigned Todo tickets are ranked by priority and, once you confirm them, run in batches of up to four that don't touch the same files or build together, with each other or with a paused, blocked, or halted ticket's unfinished work. Backlog tickets are refined with you and moved to Todo. Only the overseer writes to Linear. The overseer posts formatted Started, Progress, Paused, Blocked, and Done comments so teammates can follow along, plus a progress note when a ticket goes about an hour without one, when the session's scheduler is available.
 
 **Codex review** (`codex-review`) is preloaded into the inspector, the only agent that uses it. It runs the optional Codex second review described under [Optional integrations](#optional-integrations).
 
-### Optional integrations
+#### Ticket writing settings
+
+Ask Claude to draft a ticket, or invoke `/little-planet-factory:ticket-writing` with the details. Drafting doesn't require a tracker connection and doesn't file anything.
+
+Set your machine default in `~/.claude/CLAUDE.md`. For example, use this on your work machine and change `outcome-only` to `verbose` on your personal machine:
+
+```markdown
+## Ticket writing
+
+contents: outcome-only
+```
+
+Use the same block in a project's `CLAUDE.md` (or `.claude/CLAUDE.md` in the project root) to override the machine default for that project. A mode you explicitly request for one draft or batch takes precedence over both. If neither file sets a mode, the skill uses `outcome-only`.
+
+| Mode | Ticket contents |
+|---|---|
+| `outcome-only` | Problem, desired outcome, and testable acceptance criteria. For bugs, include known repro steps and actual vs. expected behavior. No implementation plan. |
+| `approach-included` | The outcome plus a short proposed or agreed approach, when known. |
+| `verbose` | The outcome and approach plus relevant implementation details, dependencies, risks, and verification. |
+
+## Optional integrations
 
 The agents use two MCP servers, Cadence and Telescope, and one Claude Code plugin, Codex, when they're available, and work normally without them. The `linear` skill is the exception: it needs the Linear MCP and stops if it isn't connected.
 
@@ -286,6 +308,7 @@ plugins/little-planet-factory/
   skills/vercel/                           Vercel deploy rules and platform defaults, loaded on demand
   skills/nextjs/                           Next.js conventions and defaults, loaded on demand
   skills/web-design/                       framework-agnostic SEO, icon, title, and design rules, loaded on demand
+  skills/ticket-writing/                   tracker-agnostic ticket drafting and contents settings
   skills/linear/                           Linear project workflows, loaded on demand
   skills/codex-review/                     optional Codex second review, preloaded into the inspector
   hooks/                                   SessionStart hook that points the overseer to its ledger and re-injects it (factory-ledger),
