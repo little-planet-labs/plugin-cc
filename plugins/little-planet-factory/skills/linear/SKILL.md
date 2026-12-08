@@ -300,7 +300,7 @@ Update the section after every comment, status change, label change, claim, batc
 
 ## Workflow B: refine and plan
 
-Nothing is implemented in this workflow.
+Nothing is implemented in this workflow. Load `little-planet-factory:ticket-writing` before drafting scope notes or acceptance criteria. Its contents mode applies to the new prose only; keep the existing description and follow the patch and spec rules below.
 
 1. **Query.** `list_issues` filtered by the recorded project UUID, with the resolved Backlog status ID, paging until done. Order by priority, then oldest, and read each ticket with its comments. After about ten tickets, ask the user whether to continue.
 2. **Judge each ticket.** Flag it when it's missing acceptance criteria or a clear scope, or it has open questions (in the description, the comments, or conflicts between them). When Cadence is connected, also flag multi-part or ambiguous work with no spec. Tickets that are already clear are proposed for moving to Todo as they are.
