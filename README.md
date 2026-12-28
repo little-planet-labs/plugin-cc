@@ -128,7 +128,7 @@ The overseer applies this to each unit and again to the combined change, since s
 
 ### Skills
 
-The agents share eleven skills beyond the platform guidance.
+The agents share twelve skills beyond the platform guidance.
 
 **Version control** (`version-control`) is preloaded into every agent. Before any git command that changes state, the agents work out the project's policy, then stay inside it:
 
@@ -175,6 +175,8 @@ Everything else gets the normal inspection heuristic. Every repair diff is re-re
 
 **Ticket writing** (`ticket-writing`) drafts and refines ticket descriptions for any tracker, or as Markdown you can copy. See [Ticket writing settings](#ticket-writing-settings) for the three contents modes.
 
+**Audio summary** (`audio-summary`) turns a meeting transcript, doc, PR, ticket, thread, or the conversation itself into a three-to-five-minute spoken summary. It writes a script for the ear, renders it on your machine with the Kokoro neural voice, transcribes the result to check it, and hands you the audio file with a written summary. See [Audio summary setup](#audio-summary-setup).
+
 **Linear** (`linear`) needs the Linear MCP connected. It loads when the project's `CLAUDE.md` has a `## Linear` block or you ask the overseer to work or refine tickets in Linear. The block names the project and a status mode: `comment-only` (the default), `to-review`, or `to-done`. Each session is pinned to that one project, so agents never list or work tickets from another project, even one in the same team. Unassigned Todo tickets are ranked by priority and, once you confirm them, run in batches of up to four that don't touch the same files or build together, with each other or with a paused, blocked, or halted ticket's unfinished work. Backlog tickets are refined with you and moved to Todo. Only the overseer writes to Linear. The overseer posts formatted Started, Progress, Paused, Blocked, and Done comments so teammates can follow along, plus a progress note when a ticket goes about an hour without one, when the session's scheduler is available.
 
 **Codex review** (`codex-review`) is preloaded into the inspector, the only agent that uses it. It runs the optional Codex second review described under [Optional integrations](#optional-integrations).
@@ -198,6 +200,23 @@ Use the same block in a project's `CLAUDE.md` (or `.claude/CLAUDE.md` in the pro
 | `outcome-only` | Problem, desired outcome, and testable acceptance criteria. For bugs, include known repro steps and actual vs. expected behavior. No implementation plan. |
 | `approach-included` | The outcome plus a short proposed or agreed approach, when known. |
 | `verbose` | The outcome and approach plus relevant implementation details, dependencies, risks, and verification. |
+
+#### Audio summary setup
+
+Ask for an audio summary or something to listen to, or invoke `/little-planet-factory:audio-summary` with the source. Rendering needs `uv` and `ffmpeg`. The transcript check needs `mlx_whisper`, which runs on Apple silicon; without it, the check is skipped and the reply says so.
+
+```
+brew install uv ffmpeg
+uv tool install mlx-whisper
+```
+
+The first render downloads about 1.4 GB (the Python packages and the voice model), and later renders work offline. No text goes to a speech service. If a name comes out wrong, say so, and the agent adds a fix to `~/.claude/audio-summary/pronunciations.json`, which plugin updates leave alone:
+
+```json
+{
+  "Kubernetes": "Koo ber net eez"
+}
+```
 
 ## Optional integrations
 
@@ -309,6 +328,7 @@ plugins/little-planet-factory/
   skills/nextjs/                           Next.js conventions and defaults, loaded on demand
   skills/web-design/                       framework-agnostic SEO, icon, title, and design rules, loaded on demand
   skills/ticket-writing/                   tracker-agnostic ticket drafting and contents settings
+  skills/audio-summary/                    spoken summaries rendered locally with Kokoro (scripts/speak.py)
   skills/linear/                           Linear project workflows, loaded on demand
   skills/codex-review/                     optional Codex second review, preloaded into the inspector
   hooks/                                   SessionStart hook that points the overseer to its ledger and re-injects it (factory-ledger),
