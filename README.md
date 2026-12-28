@@ -210,13 +210,18 @@ brew install uv ffmpeg
 uv tool install mlx-whisper
 ```
 
-The first render downloads about 1.4 GB (the Python packages and the voice model), and later renders work offline. No text goes to a speech service. If a name comes out wrong, say so, and the agent adds a fix to `~/.claude/audio-summary/pronunciations.json`, which plugin updates leave alone:
+The first render downloads about 1.4 GB (the Python packages and the voice model), and later renders work offline. No text goes to a speech service.
+
+**Pronunciation guides.** The voice gets some names wrong, so you can give it a guide. Nothing ships with the plugin. A global guide at `~/.claude/audio-summary/pronunciations.json` applies everywhere on your machine. A project guide at `.claude/audio-summary/pronunciations.json` in the repo applies to that project, over the global one, and teammates get it through git. Each entry maps a word as written to a plain respelling or [misaki](https://github.com/hexgrad/misaki) phonemes:
 
 ```json
 {
-  "Kubernetes": "Koo ber net eez"
+  "Kubernetes": "Koo ber net eez",
+  "Acme": "[Acme](/ˈækmi/)"
 }
 ```
+
+If a name comes out wrong, say so. The agent adds it to the project guide when the name belongs to the project and to your global guide otherwise, and asks when it isn't clear.
 
 ## Optional integrations
 

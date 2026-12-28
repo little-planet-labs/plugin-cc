@@ -33,19 +33,16 @@ import tempfile
 import warnings
 from pathlib import Path
 
-# Words Kokoro gets wrong, and what to feed it instead. Matched as whole words, case-sensitive.
-# Either misaki phonemes, "[Word](/phonemes/)", or a plain respelling.
-# Personal additions go in the user file (USER_PRONUNCIATIONS), which survives plugin updates
-# and overrides these entries.
-PRONUNCIATIONS = {
-    "KiCode": "[KiCode](/kˈI kˌOd/)",
-    "Kizen": "[Kizen](/kˈIzᵊn/)",
-    "KZN": "K Z N",
-}
+# Pronunciation guides: JSON objects mapping a word as written to what Kokoro should read instead,
+# either a plain respelling or misaki phonemes, "[Word](/phonemes/)". Matched as whole words,
+# case-sensitive. The global guide applies everywhere; a project's guide is layered on top of it,
+# so its entries win.
+GUIDE_NAME = Path("audio-summary", "pronunciations.json")
+GLOBAL_GUIDE = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude", GUIDE_NAME)
 
-USER_PRONUNCIATIONS = Path(
-    os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"), "audio-summary", "pronunciations.json"
-)
+
+def project_guide(root: Path) -> Path:
+    return root / ".claude" / GUIDE_NAME
 
 REPO_ID = "hexgrad/Kokoro-82M"
 SAMPLE_RATE = 24_000
@@ -56,30 +53,48 @@ def fail(message: str) -> None:
     sys.exit(f"speak.py: error: {message}")
 
 
-def load_pronunciations(path: Path) -> dict[str, str]:
-    table = dict(PRONUNCIATIONS)
-    if not path.exists():
-        return table
+def find_project_root() -> Path | None:
+    """The git repository containing the working directory, if there is one."""
+    git = shutil.which("git")
+    if git is None:
+        return None
+    result = subprocess.run([git, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return Path(result.stdout.strip()) if result.returncode == 0 and result.stdout.strip() else None
+
+
+def read_guide(path: Path) -> dict[str, str]:
     try:
-        user = json.loads(path.read_text(encoding="utf-8"))
+        guide = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
-        fail(f"could not read pronunciations file {path}: {error}")
-    if not isinstance(user, dict):
-        fail(f"pronunciations file must hold a JSON object of word to replacement: {path}")
-    for word, replacement in user.items():
+        fail(f"could not read pronunciation guide {path}: {error}")
+    if not isinstance(guide, dict):
+        fail(f"pronunciation guide must hold a JSON object of word to replacement: {path}")
+    for word, replacement in guide.items():
         if not isinstance(replacement, str) or not replacement.strip():
             fail(f"pronunciation for {word!r} must be a non-empty string: {path}")
         # Whole-word matching needs a word character at each end.
         if not re.fullmatch(r"\w(?:.*\w)?", word):
             fail(f"pronunciation key {word!r} must start and end with a letter or digit: {path}")
-    table.update(user)
-    return table
+    return guide
+
+
+def load_pronunciations(guides: list[Path]) -> tuple[dict[str, str], list[Path]]:
+    """Merge the guides that exist, later ones winning. Returns the table and the guides used."""
+    table: dict[str, str] = {}
+    used = []
+    for path in guides:
+        if path.is_file():
+            table.update(read_guide(path))
+            used.append(path)
+        elif path.exists():
+            fail(f"pronunciation guide is not a file: {path}")
+    return table, used
 
 
 def apply_pronunciations(text: str, table: dict[str, str]) -> str:
     if not table:
         return text
-    # Longest first, so "Kizen Voice" wins over "Kizen".
+    # Longest first, so "Acme Cloud" wins over "Acme".
     words = "|".join(re.escape(word) for word in sorted(table, key=len, reverse=True))
     return re.sub(rf"\b(?:{words})\b", lambda match: table[match.group()], text)
 
@@ -135,6 +150,13 @@ def main() -> None:
     parser.add_argument("-o", "--output", type=Path, required=True, help="audio file to write (.m4a)")
     parser.add_argument("--voice", default="af_heart", help="Kokoro voice (default: %(default)s)")
     parser.add_argument("--speed", type=float, default=1.0, help="speaking speed (default: %(default)s)")
+    project = parser.add_mutually_exclusive_group()
+    project.add_argument(
+        "--project", type=Path,
+        help="project root whose .claude/audio-summary/pronunciations.json to apply "
+             "(default: the git repository containing the working directory)",
+    )
+    project.add_argument("--no-project", action="store_true", help="apply only the global pronunciation guide")
     args = parser.parse_args()
 
     if not args.input.is_file():
@@ -152,7 +174,11 @@ def main() -> None:
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None:
         fail("ffmpeg not found on PATH (macOS: brew install ffmpeg)")
-    table = load_pronunciations(USER_PRONUNCIATIONS)
+    if args.project is not None and not args.project.is_dir():
+        fail(f"project directory does not exist: {args.project}")
+    root = None if args.no_project else (args.project or find_project_root())
+    guides = [GLOBAL_GUIDE] + ([project_guide(root)] if root is not None else [])
+    table, used = load_pronunciations(guides)
 
     audio = synthesize([apply_pronunciations(p, table) for p in paragraphs], args.voice, args.speed)
 
@@ -169,6 +195,7 @@ def main() -> None:
     print(f"output:   {args.output.resolve()}")
     print(f"duration: {seconds // 60}:{seconds % 60:02d} ({seconds} s)")
     print(f"words:    {len(text.split())}")
+    print(f"guides:   {', '.join(str(path.resolve()) for path in used) or 'none'}")
 
 
 if __name__ == "__main__":

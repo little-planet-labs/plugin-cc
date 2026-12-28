@@ -43,20 +43,40 @@ Put the script text and the audio in your session scratchpad (or a temp director
 uv run --script <this skill dir>/scripts/speak.py <dir>/<name>.txt -o <dir>/<name>.m4a
 ```
 
-It prints the path, duration, and word count, and exits non-zero with a reason if anything fails. A four-minute summary renders in under a minute on Apple silicon. On a first run, use a long timeout or run it in the background.
+It prints the path, duration, word count, and the pronunciation guides it applied, and exits non-zero with a reason if anything fails. A four-minute summary renders in under a minute on Apple silicon. On a first run, use a long timeout or run it in the background.
 
 - `--voice` changes the voice (default `af_heart`). Others: `af_bella`, `am_michael`, `bf_emma`. A voice starting with `b` uses Kokoro's British English pipeline. A new voice needs one small download.
 - `--speed` changes the pace (default `1.0`).
-- Write names normally in the script. The script swaps in fixes for names the voice gets wrong. A few ship in `PRONUNCIATIONS` at the top of `speak.py`. When the user says a name sounds wrong, add it to their own file, `~/.claude/audio-summary/pronunciations.json` (under `$CLAUDE_CONFIG_DIR` instead of `~/.claude` when that's set; create it if it's missing), so it stays fixed across plugin updates. Don't edit `speak.py` for this. The file is a JSON object from the word as written, matched whole-word and case-sensitive, to either a plain respelling or misaki phonemes:
+- Write names normally in the script. The pronunciation guides below fix the ones the voice gets wrong.
 
-  ```json
-  {
-    "Kubernetes": "Koo ber net eez",
-    "KiCode": "[KiCode](/kˈI kˌOd/)"
-  }
-  ```
+### Pronunciation guides
 
-  Keys must start and end with a letter or digit. Entries in the user file override the built-in ones.
+Nothing ships with the plugin. Two optional guides, both JSON objects in the same format:
+
+| Guide | Path | Applies to |
+|---|---|---|
+| Global | `~/.claude/audio-summary/pronunciations.json` (under `$CLAUDE_CONFIG_DIR` instead of `~/.claude` when that's set) | every render on this machine |
+| Project | `<project root>/.claude/audio-summary/pronunciations.json` | renders for that project, layered over the global guide, so its entries win |
+
+The project is the git repository containing the working directory. If the source belongs to a different project, pass `--project <that project's root>`. Pass `--no-project` to apply only the global guide.
+
+Each key is a word or phrase as written, matched whole-word and case-sensitive. It must start and end with a letter or digit. Each value is a plain respelling or misaki phonemes in the form `[Word](/phonemes/)`:
+
+```json
+{
+  "Kubernetes": "Koo ber net eez",
+  "Acme": "[Acme](/ˈækmi/)"
+}
+```
+
+When the user says a name sounds wrong, add it to a guide, creating the file if it's missing. Re-render if they want the corrected audio; the `guides:` line confirms the guide was applied.
+
+Pick the guide:
+
+- **Project guide** for names that belong to the project: its product, codenames, customers, or team. The file lives in the repo, so teammates get the fix too. It's a change to the working tree; leave it uncommitted unless the project's version-control policy says otherwise, and tell the user it's there.
+- **Global guide** for everything else, such as the user's own name or names from their other work.
+
+If it isn't clear which one, ask. Never edit `speak.py` for a pronunciation.
 
 ## 4. Check
 
@@ -72,7 +92,7 @@ Compare the transcript with the script for missing, repeated, or garbled passage
 
 - Keep `--condition-on-previous-text False`. Without it, whisper can loop on a line and look like an audio defect.
 - Keep the separate `check` directory. The transcript is named after the audio file, so writing it to `<dir>` overwrites the script.
-- It misspells names (KiCode comes out as "CHI code"). Ignore spelling.
+- It misspells names, especially unusual ones. Ignore spelling.
 - It can drop a few words where its 30-second windows meet. If a phrase is missing, cut out that part with `ffmpeg -ss <start> -t 20 -i <audio> <dir>/check/clip.wav` and transcribe the clip before re-rendering.
 
 If `mlx_whisper` isn't installed, skip this check and say so.
